@@ -1,0 +1,936 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Cuentas Cross-Selling — UpNow | Patrocinios | Venues</title>
+
+  <script src="https://www.gstatic.com/charts/loader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7"></script>
+  <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/fuse.js@6.6.2"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/choices.js/public/assets/styles/choices.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/choices.js/public/assets/scripts/choices.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#f6f8fb;
+      --card:#ffffff;
+      --text:#0b1220;
+      --muted:#64748b;
+      --line:#e2e8f0;
+      --accent:#0b2a6f;
+      --accent2:#103b9e;
+      --good:#16a34a;
+      --warn:#f59e0b;
+      --bad:#ef4444;
+      --shadow: 0 10px 30px rgba(2,6,23,.08);
+      --radius: 16px;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji";
+    }
+    *{ box-sizing:border-box; }
+    body{
+      margin:0;
+      background:linear-gradient(180deg,#fbfdff 0%, #f6f8fb 45%, #f6f8fb 100%);
+      font-family:var(--sans);
+      color:var(--text);
+    }
+    header{
+      padding:24px 24px 8px 24px;
+      max-width:1250px;
+      margin:0 auto;
+    }
+    .title-row{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:16px;
+      flex-wrap:wrap;
+    }
+    h1{
+      margin:0;
+      font-size:22px;
+      letter-spacing:.2px;
+      color:var(--accent);
+    }
+    .sub{
+      margin:6px 0 0 0;
+      color:var(--muted);
+      font-size:13px;
+      line-height:1.35;
+    }
+    .pill{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      padding:8px 10px;
+      border:1px solid var(--line);
+      border-radius:999px;
+      background:rgba(255,255,255,.75);
+      color:var(--muted);
+      font-size:12px;
+    }
+    .dot{
+      width:8px;height:8px;border-radius:99px;background:var(--accent);
+      display:inline-block;
+    }
+
+    main{
+      max-width:1250px;
+      margin:0 auto;
+      padding:12px 24px 32px 24px;
+    }
+    .grid{
+      display:grid;
+      grid-template-columns: 1.2fr .8fr;
+      gap:14px;
+    }
+    @media(max-width: 1020px){
+      .grid{ grid-template-columns:1fr; }
+    }
+    .card{
+      background:var(--card);
+      border:1px solid var(--line);
+      border-radius:var(--radius);
+      box-shadow:var(--shadow);
+      padding:14px;
+    }
+    .card h2{
+      margin:0 0 10px 0;
+      font-size:14px;
+      color:#111827;
+      letter-spacing:.2px;
+    }
+    .muted{ color:var(--muted); }
+
+    .controls{
+      display:grid;
+      grid-template-columns: 1.3fr 1fr 1fr 1fr;
+      gap:10px;
+      align-items:end;
+    }
+    @media(max-width: 1020px){
+      .controls{ grid-template-columns:1fr; }
+    }
+    label{
+      display:block;
+      font-size:12px;
+      color:var(--muted);
+      margin:0 0 6px 2px;
+    }
+    input[type="text"], select{
+      width:100%;
+      border:1px solid var(--line);
+      border-radius:12px;
+      padding:10px 12px;
+      font-size:13px;
+      outline:none;
+      background:#fff;
+    }
+    input[type="text"]:focus, select:focus{
+      border-color:rgba(11,42,111,.45);
+      box-shadow:0 0 0 3px rgba(11,42,111,.12);
+    }
+    .btn{
+      cursor:pointer;
+      border:none;
+      background:linear-gradient(135deg, var(--accent) 0%, var(--accent2) 100%);
+      color:#fff;
+      padding:10px 12px;
+      border-radius:12px;
+      font-weight:700;
+      font-size:13px;
+    }
+    .btn.secondary{
+      background:#fff;
+      color:var(--accent);
+      border:1px solid rgba(11,42,111,.25);
+      font-weight:700;
+    }
+
+    .kpis{
+      display:grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap:10px;
+    }
+    @media(max-width: 1020px){
+      .kpis{ grid-template-columns: repeat(2, 1fr); }
+    }
+    .kpi{
+      border:1px solid var(--line);
+      border-radius:14px;
+      padding:12px;
+      background:linear-gradient(180deg, rgba(11,42,111,.05) 0%, rgba(255,255,255,1) 65%);
+    }
+    .kpi .name{ font-size:11px; color:var(--muted); }
+    .kpi .value{ font-size:20px; font-weight:900; margin-top:4px; color:#0b1220; }
+    .kpi .hint{ font-size:11px; color:var(--muted); margin-top:4px; }
+    .kpi .tag{
+      display:inline-block;
+      margin-top:8px;
+      font-size:11px;
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid var(--line);
+      background:#fff;
+      color:var(--muted);
+    }
+
+    .row{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+    }
+    @media(max-width: 1020px){
+      .row{ grid-template-columns:1fr; }
+    }
+
+    .insight{
+      border:1px solid rgba(11,42,111,.15);
+      border-radius:14px;
+      padding:12px;
+      background:rgba(248,250,252,.85);
+      line-height:1.45;
+      font-size:13px;
+      color:#0b1220;
+    }
+    .insight b{ color:var(--accent); }
+    .insight code{
+      font-family:var(--mono);
+      font-size:12px;
+      background:rgba(15,23,42,.06);
+      border:1px solid rgba(15,23,42,.08);
+      padding:2px 6px;
+      border-radius:8px;
+    }
+
+    .flex{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      flex-wrap:wrap;
+    }
+    .badge{
+      display:inline-flex;
+      gap:8px;
+      align-items:center;
+      border:1px solid var(--line);
+      border-radius:999px;
+      padding:6px 10px;
+      font-size:12px;
+      background:#fff;
+      color:var(--muted);
+    }
+    .prioDot{ width:8px;height:8px;border-radius:99px; display:inline-block; }
+    .prio-high{ background:var(--good); }
+    .prio-med{ background:var(--warn); }
+    .prio-low{ background:var(--bad); }
+
+    .choices__inner{
+      border-radius:12px !important;
+      border:1px solid var(--line) !important;
+      min-height:42px !important;
+      padding:6px 10px !important;
+      font-size:13px !important;
+    }
+    .choices__list--multiple .choices__item{
+      background:rgba(11,42,111,.10) !important;
+      border:1px solid rgba(11,42,111,.25) !important;
+      color:#0b1220 !important;
+      font-weight:700 !important;
+    }
+
+    .small{ font-size:12px; color:var(--muted); }
+    .hr{ height:1px; background:var(--line); margin:12px 0; }
+
+    .chip{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(11,42,111,.18);
+      background:rgba(11,42,111,.06);
+      color:#0b1220;
+      font-size:12px;
+      font-weight:800;
+    }
+    .chip .mini{ width:8px; height:8px; border-radius:99px; background:var(--accent); }
+  </style>
+</head>
+
+<body>
+<header>
+  <div class="title-row">
+    <div>
+      <h1>Cuentas Cross-Selling — UpNow | Patrocinios | Venues</h1>
+      <p class="sub">Búsqueda por empresa, filtros por producto sugerido, segmentación por prioridad (CPC) y explicación basada en campos del dataset.</p>
+    </div>
+    <div class="pill"><span class="dot"></span> Dataset: <span id="datasetLabel" class="muted">dataset_integrado_cpc.csv</span></div>
+  </div>
+</header>
+
+<main>
+
+  <div class="card">
+    <h2>Filtros</h2>
+    <div class="controls">
+      <div>
+        <label>Buscar empresa</label>
+        <input id="companySearch" type="text" placeholder="Escribe el nombre de la cuenta…" />
+      </div>
+
+      <div>
+        <label>Producto sugerido</label>
+        <select id="productFilter" multiple></select>
+      </div>
+
+      <div>
+        <label>Prioridad (CPC)</label>
+        <select id="priorityFilter">
+          <option value="ALL" selected>Todas</option>
+          <option value="ALTA">Alta</option>
+          <option value="MEDIA">Media</option>
+          <option value="BAJA">Baja</option>
+        </select>
+      </div>
+
+      <div class="flex">
+        <button class="btn" id="applyBtn">Aplicar</button>
+        <button class="btn secondary" id="resetBtn">Reset</button>
+      </div>
+    </div>
+  </div>
+
+  <div style="height:12px"></div>
+
+  <div class="grid">
+    <div class="card">
+      <h2>Resumen</h2>
+      <div class="kpis">
+        <div class="kpi">
+          <div class="name">Cuentas (filtradas)</div>
+          <div class="value" id="kpiAccounts">—</div>
+          <div class="hint">Total de empresas según filtros</div>
+          <div class="tag" id="kpiUniqueProducts">—</div>
+        </div>
+        <div class="kpi">
+          <div class="name">CPC promedio</div>
+          <div class="value" id="kpiCpcAvg">—</div>
+          <div class="hint">Promedio CPC (según dataset)</div>
+          <div class="tag" id="kpiCpcMed">—</div>
+        </div>
+        <div class="kpi">
+          <div class="name">Potencial (prom.)</div>
+          <div class="value" id="kpiPotAvg">—</div>
+          <div class="hint">Promedio PotentialScore</div>
+          <div class="tag" id="kpiPotMed">—</div>
+        </div>
+        <div class="kpi">
+          <div class="name">Penetración (prom.)</div>
+          <div class="value" id="kpiPenAvg">—</div>
+          <div class="hint">Promedio PenetracionScore</div>
+          <div class="tag" id="kpiPenMed">—</div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="row">
+        <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+          <h2 style="margin-bottom:6px;">Distribución por prioridad</h2>
+          <div id="priorityBar" style="width:100%; height:280px;"></div>
+          <div class="small">Alta / Media / Baja (por CPC del dataset).</div>
+        </div>
+        <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+          <h2 style="margin-bottom:6px;">Mix visual</h2>
+          <div id="d3Donut" style="width:100%; height:280px;"></div>
+          <div class="small">Proporción del pipeline por prioridad.</div>
+        </div>
+      </div>
+
+      <div style="height:12px"></div>
+
+      <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+        <h2 style="margin-bottom:6px;">Top cuentas por CPC</h2>
+        <div id="topTable" style="width:100%;"></div>
+        <div class="small">Selecciona una fila para ver el detalle (incluye origen).</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>Detalle</h2>
+      <div class="muted" style="font-size:12px;margin-bottom:8px;">
+        Selecciona una cuenta desde la tabla superior o búscala.
+      </div>
+
+      <div class="flex" style="margin-bottom:10px;">
+        <span class="badge"><span class="muted">Cuenta:</span> <b id="detailName">—</b></span>
+        <span class="badge"><span class="muted">Origen:</span> <b id="detailOrigin">—</b></span>
+        <span class="badge"><span class="muted">Prioridad:</span>
+          <span class="prioDot" id="detailPrioDot"></span>
+          <b id="detailPriority">—</b>
+        </span>
+      </div>
+
+      <div class="kpis" style="grid-template-columns:repeat(3,1fr);">
+        <div class="kpi">
+          <div class="name">CPC</div>
+          <div class="value" id="detailCpc">—</div>
+          <div class="hint">0–100</div>
+        </div>
+        <div class="kpi">
+          <div class="name">Potencial</div>
+          <div class="value" id="detailPot">—</div>
+          <div class="hint">PotentialScore</div>
+        </div>
+        <div class="kpi">
+          <div class="name">Penetración</div>
+          <div class="value" id="detailPen">—</div>
+          <div class="hint">PenetracionScore</div>
+        </div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+        <h2 style="margin-bottom:6px;">Productos sugeridos</h2>
+        <div id="detailProducts" class="flex"></div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+        <h2 style="margin-bottom:6px;">Insight</h2>
+        <div id="insightBox" class="insight">—</div>
+      </div>
+
+      <div style="height:10px"></div>
+
+      <div class="card" style="box-shadow:none; border:1px solid var(--line);">
+        <h2 style="margin-bottom:6px;">Mayor potencial para el producto filtrado</h2>
+        <div id="productLeaders" style="width:100%;"></div>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const CSV_PATH = './dataset_integrado_cpc.csv';
+
+  const FIELD_ALIASES = {
+    account: ['Nombre de la Cuenta','Nombre_de_la_Cuenta','Account','Account Name','Cuenta','NombreCuenta','AccountName'],
+    cpc: ['CPC','CPC (Coeficiente de Prioridad Comercial)','Coeficiente','Priority'],
+    penetration: ['PenetracionScore','Penetración','Penetracion','PenetrationScore','penetration','Penetration'],
+    potential: ['PotentialScore','Potencial','Potential','potential','Tamaño_inferido','Tamano_inferido','Tamaño'],
+    origin: ['Origen del Contacto','Origen','Origin','OrigenContacto','Origen_del_Contacto'],
+    products: ['Productos Sugeridos','ProductosSugeridos','Products','Suggested Products','Sugeridos']
+  };
+
+  const PRIO = { HIGH: 70, MED: 40 };
+
+  let rawRows = [];
+  let rows = [];
+  let fuse = null;
+  let productChoices = null;
+
+  let current = { query: '', products: [], priority: 'ALL' };
+
+  function pickField(obj, aliasList){
+    for (const a of aliasList){
+      if (Object.prototype.hasOwnProperty.call(obj, a)) return a;
+    }
+    return null;
+  }
+
+  function toNumber(v){
+    if (v === null || v === undefined) return NaN;
+    if (typeof v === 'number') return v;
+    const s = String(v).trim();
+    if (!s) return NaN;
+    const pct = s.endsWith('%');
+    const cleaned = s.replace(/,/g,'').replace('%','');
+    const n = Number(cleaned);
+    if (Number.isNaN(n)) return NaN;
+    return pct ? n : n;
+  }
+
+  function clamp01(x){
+    if (!Number.isFinite(x)) return NaN;
+    return Math.max(0, Math.min(1, x));
+  }
+
+  function safeStr(v){
+    return (v === null || v === undefined) ? '' : String(v);
+  }
+
+  function normalizeProductList(s){
+    const txt = safeStr(s);
+    if (!txt) return [];
+    return txt.split('|').map(x=>x.trim()).filter(Boolean);
+  }
+
+  function computePriority(cpc){
+    if (!Number.isFinite(cpc)) return 'MEDIA';
+    if (cpc >= PRIO.HIGH) return 'ALTA';
+    if (cpc >= PRIO.MED) return 'MEDIA';
+    return 'BAJA';
+  }
+
+  function prioDotClass(prio){
+    if (prio === 'ALTA') return 'prio-high';
+    if (prio === 'MEDIA') return 'prio-med';
+    return 'prio-low';
+  }
+
+  function fmt(n, digits=2){
+    if (!Number.isFinite(n)) return '—';
+    return n.toLocaleString('es-MX', { maximumFractionDigits: digits, minimumFractionDigits: digits });
+  }
+
+  function fmt0(n){
+    if (!Number.isFinite(n)) return '—';
+    return n.toLocaleString('es-MX', { maximumFractionDigits: 0 });
+  }
+
+  function uniq(arr){ return Array.from(new Set(arr)); }
+
+  function escapeHtml(s){
+    return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+
+  function mean(arr){
+    const xs = arr.filter(Number.isFinite);
+    if (!xs.length) return NaN;
+    return xs.reduce((a,b)=>a+b,0)/xs.length;
+  }
+
+  function median(arr){
+    const xs = arr.filter(Number.isFinite).slice().sort((a,b)=>a-b);
+    if (!xs.length) return NaN;
+    const m = Math.floor(xs.length/2);
+    return xs.length % 2 ? xs[m] : (xs[m-1]+xs[m])/2;
+  }
+
+  function generateInsight(row){
+    const cpc = row._cpc;
+    const pen = row._pen;
+    const pot = row._pot;
+    const pr = row._priority;
+    const origin = row._origin;
+    const prods = row._products;
+
+    const penTxt = Number.isFinite(pen) ? (pen >= 0.66 ? 'alta' : pen >= 0.33 ? 'media' : 'baja') : '—';
+    const potTxt = Number.isFinite(pot) ? (pot >= 0.66 ? 'alto' : pot >= 0.33 ? 'medio' : 'bajo') : '—';
+
+    const prodHtml = prods.length
+      ? prods.map(p => `<span class="chip"><span class="mini"></span>${escapeHtml(p)}</span>`).join(' ')
+      : `<span class="muted">—</span>`;
+
+    return `
+      <div>
+        <div><b>Cuenta:</b> ${escapeHtml(row._name)}</div>
+        <div><b>Origen:</b> ${escapeHtml(origin)}</div>
+        <div style="margin-top:8px;">
+          <b>Prioridad (CPC):</b> ${escapeHtml(pr)} <span class="muted">(CPC ${fmt(cpc,1)})</span>
+        </div>
+        <div style="margin-top:8px;">
+          <b>Lectura de scores:</b>
+          <ul style="margin:6px 0 0 18px; padding:0;">
+            <li><b>Penetración:</b> ${penTxt} <span class="muted">(score ${fmt(pen,2)})</span></li>
+            <li><b>Potencial:</b> ${potTxt} <span class="muted">(score ${fmt(pot,2)})</span></li>
+          </ul>
+        </div>
+        <div style="margin-top:10px;">
+          <b>Productos sugeridos (según dataset):</b>
+          <div style="margin-top:8px;" class="flex">${prodHtml}</div>
+        </div>
+        <div style="margin-top:10px;">
+          <b>Por qué se sugiere a este segmento:</b>
+          <div style="margin-top:6px;" class="muted">
+            La sugerencia está alineada al nivel de <b>prioridad (CPC)</b> y a la combinación observada de <b>penetración</b> y <b>potencial</b>. La lista de productos mostrada es exactamente la del campo <code>Productos Sugeridos</code>.
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
+  google.charts.load('current', {packages:['corechart','table']});
+  google.charts.setOnLoadCallback(() => loadCSV());
+
+  function loadCSV(){
+    document.getElementById('datasetLabel').textContent = CSV_PATH;
+
+    Papa.parse(CSV_PATH, {
+      download: true,
+      header: true,
+      dynamicTyping: false,
+      skipEmptyLines: true,
+      complete: (results) => {
+        rawRows = results.data || [];
+        if (!rawRows.length){
+          document.getElementById('insightBox').innerHTML = '—';
+          return;
+        }
+        buildModel(rawRows);
+        initControls();
+        renderAll();
+      },
+      error: () => {
+        document.getElementById('insightBox').innerHTML = '—';
+      }
+    });
+  }
+
+  function buildModel(data){
+    const sample = data[0];
+
+    const fAccount = pickField(sample, FIELD_ALIASES.account);
+    const fCpc = pickField(sample, FIELD_ALIASES.cpc);
+    const fPen = pickField(sample, FIELD_ALIASES.penetration);
+    const fPot = pickField(sample, FIELD_ALIASES.potential);
+    const fOrigin = pickField(sample, FIELD_ALIASES.origin);
+    const fProducts = pickField(sample, FIELD_ALIASES.products);
+
+    rows = data.map((r, idx) => {
+      const name = safeStr(r[fAccount] ?? '').trim() || `Cuenta ${idx+1}`;
+      const origin = safeStr(r[fOrigin] ?? '').trim() || '—';
+      const products = normalizeProductList(r[fProducts] ?? '');
+
+      let cpc = toNumber(r[fCpc]);
+      if (Number.isFinite(cpc) && cpc <= 1.2) cpc = cpc * 100;
+
+      let pen = toNumber(r[fPen]);
+      let pot = toNumber(r[fPot]);
+      if (Number.isFinite(pen) && pen > 1.2) pen = pen / 100;
+      if (Number.isFinite(pot) && pot > 1.2) pot = pot / 100;
+      pen = clamp01(pen);
+      pot = clamp01(pot);
+
+      const priority = computePriority(cpc);
+
+      return {
+        ...r,
+        _name: name,
+        _origin: origin,
+        _products: products,
+        _cpc: cpc,
+        _pen: pen,
+        _pot: pot,
+        _priority: priority
+      };
+    });
+
+    fuse = new Fuse(rows, {
+      keys: ['_name'],
+      threshold: 0.35,
+      ignoreLocation: true,
+      minMatchCharLength: 2
+    });
+  }
+
+  function initControls(){
+    const allProducts = uniq(rows.flatMap(r => r._products)).filter(Boolean).sort((a,b)=>a.localeCompare(b,'es'));
+    const productSelect = document.getElementById('productFilter');
+    productSelect.innerHTML = allProducts.map(p => `<option value="${escapeHtml(p)}">${escapeHtml(p)}</option>`).join('');
+
+    productChoices = new Choices(productSelect, {
+      removeItemButton: true,
+      shouldSort: false,
+      placeholder: true,
+      placeholderValue: 'Selecciona producto(s)…',
+      searchEnabled: true
+    });
+
+    document.getElementById('applyBtn').addEventListener('click', () => {
+      current.query = document.getElementById('companySearch').value.trim();
+      current.priority = document.getElementById('priorityFilter').value;
+      current.products = productChoices.getValue(true);
+      renderAll();
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      document.getElementById('companySearch').value = '';
+      document.getElementById('priorityFilter').value = 'ALL';
+      productChoices.removeActiveItems();
+      current = { query:'', products:[], priority:'ALL' };
+      renderAll();
+    });
+
+    document.getElementById('companySearch').addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') document.getElementById('applyBtn').click();
+    });
+  }
+
+  function applyFilters(){
+    let filtered = rows.slice();
+
+    if (current.query){
+      const res = fuse.search(current.query).slice(0, 200).map(x => x.item);
+      const exact = rows.filter(r => r._name.toLowerCase() === current.query.toLowerCase());
+      filtered = uniq([...exact, ...res]);
+    }
+
+    if (current.priority !== 'ALL'){
+      filtered = filtered.filter(r => r._priority === current.priority);
+    }
+
+    if (current.products && current.products.length){
+      const wanted = new Set(current.products);
+      filtered = filtered.filter(r => r._products.some(p => wanted.has(p)));
+    }
+
+    return filtered;
+  }
+
+  function renderAll(){
+    const filtered = applyFilters();
+    renderKpis(filtered);
+    renderPriorityBar(filtered);
+    renderD3Donut(filtered);
+    renderTopTable(filtered);
+    renderProductLeaders(filtered);
+    if (filtered.length){
+      setDetail(filtered[0]);
+    } else {
+      clearDetail();
+    }
+  }
+
+  function renderKpis(filtered){
+    document.getElementById('kpiAccounts').textContent = fmt0(filtered.length);
+
+    const uniqProducts = uniq(filtered.flatMap(r => r._products)).filter(Boolean);
+    document.getElementById('kpiUniqueProducts').textContent = `${uniqProducts.length} producto(s) en el set`;
+
+    const cpcs = filtered.map(r => r._cpc);
+    const pens = filtered.map(r => r._pen);
+    const pots = filtered.map(r => r._pot);
+
+    document.getElementById('kpiCpcAvg').textContent = fmt(mean(cpcs), 1);
+    document.getElementById('kpiCpcMed').textContent = `Mediana: ${fmt(median(cpcs), 1)}`;
+
+    document.getElementById('kpiPenAvg').textContent = fmt(mean(pens), 2);
+    document.getElementById('kpiPenMed').textContent = `Mediana: ${fmt(median(pens), 2)}`;
+
+    document.getElementById('kpiPotAvg').textContent = fmt(mean(pots), 2);
+    document.getElementById('kpiPotMed').textContent = `Mediana: ${fmt(median(pots), 2)}`;
+  }
+
+  function renderPriorityBar(filtered){
+    const counts = { ALTA:0, MEDIA:0, BAJA:0 };
+    filtered.forEach(r => counts[r._priority] = (counts[r._priority]||0)+1);
+
+    const data = google.visualization.arrayToDataTable([
+      ['Prioridad','Cuentas'],
+      ['Alta', counts.ALTA],
+      ['Media', counts.MEDIA],
+      ['Baja', counts.BAJA]
+    ]);
+
+    const chart = new google.visualization.ColumnChart(document.getElementById('priorityBar'));
+    chart.draw(data, {
+      backgroundColor: 'transparent',
+      legend: { position: 'none' },
+      chartArea: { left: 50, top: 20, right: 20, bottom: 40 },
+      hAxis: { textStyle:{color:'#0b1220'} },
+      vAxis: { minValue:0, gridlines:{color:'#e5e7eb'}, textStyle:{color:'#0b1220'} }
+    });
+  }
+
+  function renderD3Donut(filtered){
+    const el = document.getElementById('d3Donut');
+    el.innerHTML = '';
+
+    const counts = { ALTA:0, MEDIA:0, BAJA:0 };
+    filtered.forEach(r => counts[r._priority] = (counts[r._priority]||0)+1);
+    const total = Math.max(1, filtered.length);
+
+    const data = [
+      { key:'ALTA', value: counts.ALTA, color: getComputedStyle(document.documentElement).getPropertyValue('--good').trim() },
+      { key:'MEDIA', value: counts.MEDIA, color: getComputedStyle(document.documentElement).getPropertyValue('--warn').trim() },
+      { key:'BAJA', value: counts.BAJA, color: getComputedStyle(document.documentElement).getPropertyValue('--bad').trim() }
+    ];
+
+    const width = el.clientWidth || 360;
+    const height = 280;
+    const radius = Math.min(width, height) * 0.36;
+
+    const svg = d3.select(el).append('svg')
+      .attr('width', width)
+      .attr('height', height);
+
+    const g = svg.append('g')
+      .attr('transform', `translate(${width/2},${height/2})`);
+
+    const pie = d3.pie().value(d => d.value).sort(null);
+    const arc = d3.arc().innerRadius(radius*0.62).outerRadius(radius);
+
+    g.selectAll('path')
+      .data(pie(data))
+      .join('path')
+      .attr('d', arc)
+      .attr('fill', d => d.data.color)
+      .attr('opacity', 0.92);
+
+    const center = g.append('g');
+    center.append('text')
+      .attr('text-anchor','middle')
+      .attr('dy','-2')
+      .attr('font-size','18')
+      .attr('font-weight','900')
+      .attr('fill','#0b1220')
+      .text(total.toLocaleString('es-MX'));
+    center.append('text')
+      .attr('text-anchor','middle')
+      .attr('dy','18')
+      .attr('font-size','12')
+      .attr('fill','#64748b')
+      .text('cuentas');
+
+    const legend = svg.append('g').attr('transform', `translate(14, 18)`);
+    const items = [
+      {k:'Alta', v:counts.ALTA, c:data[0].color},
+      {k:'Media', v:counts.MEDIA, c:data[1].color},
+      {k:'Baja', v:counts.BAJA, c:data[2].color}
+    ];
+    items.forEach((it, i) => {
+      const row = legend.append('g').attr('transform', `translate(0, ${i*22})`);
+      row.append('rect').attr('width',10).attr('height',10).attr('rx',3).attr('fill', it.c);
+      row.append('text')
+        .attr('x', 16).attr('y', 10)
+        .attr('font-size', 12)
+        .attr('fill', '#0b1220')
+        .text(`${it.k}: ${it.v} (${Math.round((it.v/total)*100)}%)`);
+    });
+  }
+
+  function renderTopTable(filtered){
+    const top = filtered
+      .slice()
+      .sort((a,b) => (b._cpc||-Infinity) - (a._cpc||-Infinity))
+      .slice(0, 20);
+
+    const dt = new google.visualization.DataTable();
+    dt.addColumn('string', 'Cuenta');
+    dt.addColumn('string', 'Origen');
+    dt.addColumn('number', 'CPC');
+    dt.addColumn('string', 'Prioridad');
+    dt.addColumn('string', 'Productos Sugeridos');
+
+    top.forEach(r => {
+      dt.addRow([
+        r._name,
+        r._origin,
+        Number.isFinite(r._cpc) ? { v: r._cpc, f: fmt(r._cpc,1) } : null,
+        r._priority,
+        r._products.join(' | ')
+      ]);
+    });
+
+    const table = new google.visualization.Table(document.getElementById('topTable'));
+    table.draw(dt, {
+      width: '100%',
+      allowHtml: true,
+      showRowNumber: false
+    });
+
+    google.visualization.events.removeAllListeners(table);
+    google.visualization.events.addListener(table, 'select', () => {
+      const sel = table.getSelection();
+      if (!sel || !sel.length) return;
+      const idx = sel[0].row;
+      const picked = top[idx];
+      if (picked) setDetail(picked);
+    });
+  }
+
+  function renderProductLeaders(filtered){
+    const selectedProducts = (current.products && current.products.length) ? current.products : [];
+    let pool = filtered.slice();
+
+    if (selectedProducts.length){
+      const wanted = new Set(selectedProducts);
+      pool = pool.filter(r => r._products.some(p => wanted.has(p)));
+    }
+
+    pool = pool
+      .slice()
+      .sort((a,b) => (b._pot||-Infinity) - (a._pot||-Infinity))
+      .slice(0, 15);
+
+    const dt = new google.visualization.DataTable();
+    dt.addColumn('string', 'Cuenta');
+    dt.addColumn('string', 'Origen');
+    dt.addColumn('number', 'Potencial');
+    dt.addColumn('number', 'CPC');
+    dt.addColumn('string', 'Productos Sugeridos');
+
+    pool.forEach(r => {
+      dt.addRow([
+        r._name,
+        r._origin,
+        Number.isFinite(r._pot) ? { v: r._pot, f: fmt(r._pot,2) } : null,
+        Number.isFinite(r._cpc) ? { v: r._cpc, f: fmt(r._cpc,1) } : null,
+        r._products.join(' | ')
+      ]);
+    });
+
+    const table = new google.visualization.Table(document.getElementById('productLeaders'));
+    table.draw(dt, { width:'100%', allowHtml:true, showRowNumber:false });
+
+    google.visualization.events.removeAllListeners(table);
+    google.visualization.events.addListener(table, 'select', () => {
+      const sel = table.getSelection();
+      if (!sel || !sel.length) return;
+      const idx = sel[0].row;
+      const picked = pool[idx];
+      if (picked) setDetail(picked);
+    });
+  }
+
+  function setDetail(r){
+    document.getElementById('detailName').textContent = r._name || '—';
+    document.getElementById('detailOrigin').textContent = r._origin || '—';
+    document.getElementById('detailPriority').textContent = r._priority || '—';
+
+    const dot = document.getElementById('detailPrioDot');
+    dot.className = 'prioDot ' + prioDotClass(r._priority);
+
+    document.getElementById('detailCpc').textContent = Number.isFinite(r._cpc) ? fmt(r._cpc,1) : '—';
+    document.getElementById('detailPot').textContent = Number.isFinite(r._pot) ? fmt(r._pot,2) : '—';
+    document.getElementById('detailPen').textContent = Number.isFinite(r._pen) ? fmt(r._pen,2) : '—';
+
+    const productsEl = document.getElementById('detailProducts');
+    productsEl.innerHTML = '';
+    if (r._products && r._products.length){
+      r._products.forEach(p => {
+        const span = document.createElement('span');
+        span.className = 'chip';
+        span.innerHTML = `<span class="mini"></span>${escapeHtml(p)}`;
+        productsEl.appendChild(span);
+      });
+    } else {
+      productsEl.innerHTML = `<span class="muted">—</span>`;
+    }
+
+    document.getElementById('insightBox').innerHTML = generateInsight(r);
+  }
+
+  function clearDetail(){
+    document.getElementById('detailName').textContent = '—';
+    document.getElementById('detailOrigin').textContent = '—';
+    document.getElementById('detailPriority').textContent = '—';
+    const dot = document.getElementById('detailPrioDot');
+    dot.className = 'prioDot prio-med';
+    document.getElementById('detailCpc').textContent = '—';
+    document.getElementById('detailPot').textContent = '—';
+    document.getElementById('detailPen').textContent = '—';
+    document.getElementById('detailProducts').innerHTML = `<span class="muted">—</span>`;
+    document.getElementById('insightBox').innerHTML = '—';
+  }
+</script>
+</body>
+</html>
